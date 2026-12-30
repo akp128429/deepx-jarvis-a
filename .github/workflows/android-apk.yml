@@ -5,9 +5,13 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -19,21 +23,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Explicit packages avoid the obsolete "tools" package requested by
+      # android-actions/setup-android when its packages input is omitted.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+          accept-android-sdk-licenses: true
 
-      - name: Set up Gradle 8.10.2 (no gradlew required)
+      - name: Set up Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+
       - name: Build Skydive Debug APK
-        run: gradle assembleDebug --stacktrace --no-daemon
+        run: gradle :app:assembleSideloadDebug --stacktrace --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: skydive-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: skydive-sideload-debug-apk
+          path: app/build/outputs/apk/sideload/debug/*.apk
           if-no-files-found: error
           retention-days: 14
