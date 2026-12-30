@@ -2,7 +2,7 @@ name: Build Skydive Android Debug APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/live-audio-context ]
   workflow_dispatch:
 
 permissions:
