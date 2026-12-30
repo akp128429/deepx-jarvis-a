@@ -33,6 +33,7 @@ android {
         // artifacts keep the same signature across runs and can update in place.
         create("ciDebug") {
             storeFile = file("ci-debug.keystore")
+            storeType = "PKCS12"
             storePassword = "skydive-ci-debug"
             keyAlias = "skydive-debug"
             keyPassword = "skydive-ci-debug"
