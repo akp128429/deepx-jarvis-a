@@ -2158,6 +2158,18 @@ class JarvisLiveAudioEngine(
         loudAudio.stopAll()
     }
 
+    /**
+     * Enqueues user-consented media playback PCM into the active Gemini Live session.
+     * Frames must be mono PCM16 at 16 kHz. This path never starts a session or microphone;
+     * callers must obtain MediaProjection consent and keep a visible listening indicator.
+     */
+    fun sendPlaybackPcmFrame(pcm16Mono16k: ByteArray): Boolean {
+        if (pcm16Mono16k.isEmpty() || pcm16Mono16k.size > MIC_CHUNK_BYTES * 8) return false
+        if (!running.get() || userClosed.get() || muted.get() || !isActive()) return false
+        val queue = outboundAudioCh ?: return false
+        return queue.offer(buildAudioChunkPacket(pcm16Mono16k))
+    }
+
     fun stopSession() {
         flushCompletedTurnToMemory(allowActions = false)
         stopSessionInternal(resetCallbacks = true)
