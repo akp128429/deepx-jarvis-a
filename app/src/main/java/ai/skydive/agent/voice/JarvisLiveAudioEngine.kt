@@ -2167,7 +2167,8 @@ class JarvisLiveAudioEngine(
         if (pcm16Mono16k.isEmpty() || pcm16Mono16k.size > MIC_CHUNK_BYTES * 8) return false
         if (!running.get() || userClosed.get() || muted.get() || !isActive()) return false
         val queue = outboundAudioCh ?: return false
-        return queue.offer(buildAudioChunkPacket(pcm16Mono16k))
+        queue.offer(buildAudioChunkPacket(pcm16Mono16k))
+        return true
     }
 
     fun stopSession() {
