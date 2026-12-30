@@ -29,6 +29,17 @@ android {
     }
 
     signingConfigs {
+        // Public, non-production key used only for sideload debug builds so CI
+        // artifacts keep the same signature across runs and can update in place.
+        create("ciDebug") {
+            storeFile = file("ci-debug.keystore")
+            storePassword = "skydive-ci-debug"
+            keyAlias = "skydive-debug"
+            keyPassword = "skydive-ci-debug"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         create("release") {
             val ksPath = System.getenv("SKYDIVE_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank()) {
@@ -83,6 +94,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("ciDebug")
         }
     }
 
