@@ -558,6 +558,13 @@ class VoiceAssistantEngine(
 
     fun isContinuousSessionActive(): Boolean = continuousMode.get() && JarvisSessionManager.isSessionActive()
 
+    /**
+     * Forward consented playback audio to the already-running Gemini Live session.
+     * Does not start listening or request MediaProjection permission itself.
+     */
+    fun sendPlaybackPcmFrame(pcm16Mono16k: ByteArray): Boolean =
+        liveAudioActive.get() && liveAudioEngine.sendPlaybackPcmFrame(pcm16Mono16k)
+
     fun isAudioReleased(): Boolean =
         !listening.get() && !voicePipeline.isSpeaking() && !bargeInVad.isMonitoring() && audioFocusRequest == null
 
