@@ -42,6 +42,11 @@ jobs:
           test -d "$ANDROID_HOME/platforms/android-36"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
 
+      - name: Prepare stable CI debug signing key
+        run: |
+          base64 --decode app/ci-debug.keystore.b64 > app/ci-debug.keystore
+          test -s app/ci-debug.keystore
+
       - name: Build Skydive Debug APK
         run: gradle :app:assembleSideloadDebug --stacktrace --no-daemon
 
