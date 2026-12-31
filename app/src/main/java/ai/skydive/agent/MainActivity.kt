@@ -53,6 +53,7 @@ import ai.skydive.agent.core.AgentPrefs
 import ai.skydive.agent.core.PendingConfirmation
 import ai.skydive.agent.overlay.OverlayService
 import ai.skydive.agent.permissions.PermissionChecker
+import ai.skydive.agent.service.PlaybackAudioCaptureService
 import ai.skydive.agent.service.McpService
 import ai.skydive.agent.service.McpState
 import ai.skydive.agent.ui.ConnectScreen
@@ -299,6 +300,43 @@ class MainActivity : ComponentActivity() {
                 fontPresetId = fontPresetId
             ) {
                 val scope = rememberCoroutineScope()
+                var playbackContextActive by rememberSaveable { mutableStateOf(false) }
+                val playbackProjectionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    val data = result.data
+                    if (result.resultCode == RESULT_OK && data != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val serviceIntent = Intent(applicationContext, PlaybackAudioCaptureService::class.java).apply {
+                            action = PlaybackAudioCaptureService.ACTION_START
+                            putExtra(PlaybackAudioCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                            putExtra(PlaybackAudioCaptureService.EXTRA_RESULT_DATA, data)
+                        }
+                        runCatching {
+                            ContextCompat.startForegroundService(applicationContext, serviceIntent)
+                            playbackContextActive = true
+                            McpState.appendLog("User-approved media audio context started")
+                        }.onFailure {
+                            playbackContextActive = false
+                            McpState.appendLog("Media audio context failed to start: ${it.message}")
+                        }
+                    } else {
+                        playbackContextActive = false
+                        McpState.appendLog("Media audio context permission cancelled")
+                    }
+                }
+                val togglePlaybackContext = {
+                    if (playbackContextActive) {
+                        val stopIntent = Intent(applicationContext, PlaybackAudioCaptureService::class.java).apply {
+                            action = PlaybackAudioCaptureService.ACTION_STOP
+                        }
+                        runCatching { startService(stopIntent) }
+                        playbackContextActive = false
+                        McpState.appendLog("Media audio context stopped by user")
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val manager = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                        playbackProjectionLauncher.launch(manager.createScreenCaptureIntent())
+                    }
+                }
                 val serverRunning by McpState.running.collectAsState()
                 val agentConnected by McpState.agentConnected.collectAsState()
                 val activeListeners by McpState.activeListenerCount.collectAsState()
@@ -1025,6 +1063,8 @@ class MainActivity : ComponentActivity() {
                         pendingConfirmation = pendingConfirmation,
                         onToggleOrb = ::beginCall,
                         onStartLiveCall = ::beginCall,
+                        playbackContextActive = playbackContextActive,
+                        onTogglePlaybackContext = togglePlaybackContext,
                         onFloatCall = ::floatLiveCall,
                         onEndLiveCall = { voiceEngine.endLiveCall() },
                         onToggleCallMute = { voiceEngine.toggleCallMute() },
