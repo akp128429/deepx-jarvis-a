@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.app.PendingIntent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -56,12 +57,23 @@ class PlaybackAudioCaptureService : Service() {
         }
         if (controller != null) return START_NOT_STICKY
 
+        val stopIntent = Intent(this, PlaybackAudioCaptureService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            NOTIFICATION_ID,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_skydive_notif)
             .setContentTitle("Deepx media context active")
-            .setContentText("Capturing user-approved media audio. Tap Stop in Deepx to end.")
+            .setContentText("User-approved media audio capture is running.")
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopPendingIntent)
             .build()
 
         try {
