@@ -333,8 +333,16 @@ class MainActivity : ComponentActivity() {
                         playbackContextActive = false
                         McpState.appendLog("Media audio context stopped by user")
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val manager = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
-                        playbackProjectionLauncher.launch(manager.createScreenCaptureIntent())
+                        if (!voiceEngine.isContinuousSessionActive()) {
+                            android.widget.Toast.makeText(
+                                this@MainActivity,
+                                "Start a Live Voice session first, then enable media context.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            val manager = getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                            playbackProjectionLauncher.launch(manager.createScreenCaptureIntent())
+                        }
                     }
                 }
                 val serverRunning by McpState.running.collectAsState()
