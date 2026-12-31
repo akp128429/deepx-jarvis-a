@@ -90,16 +90,32 @@ class PlaybackAudioCapture(
                 return false
             }
             readJob = scope.launch {
-                val frame = ByteArray(FRAME_BYTES)
+                // AudioRecord may legally return fewer bytes than requested. Accumulate
+                // partial reads so Gemini receives stable 20 ms PCM packets, not jittery fragments.
+                val readBuffer = ByteArray(FRAME_BYTES * 2)
+                val frameBuffer = ByteArray(FRAME_BYTES)
+                var frameFill = 0
                 while (isActive && running.get()) {
-                    val count = audioRecord.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
-                    if (count > 0 && running.get()) onPcmFrame(frame.copyOf(count))
-                    else if (count < 0) {
+                    val count = audioRecord.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
+                    if (count > 0 && running.get()) {
+                        var offset = 0
+                        while (offset < count && running.get()) {
+                            val copyCount = minOf(FRAME_BYTES - frameFill, count - offset)
+                            readBuffer.copyInto(frameBuffer, frameFill, offset, offset + copyCount)
+                            frameFill += copyCount
+                            offset += copyCount
+                            if (frameFill == FRAME_BYTES) {
+                                onPcmFrame(frameBuffer.copyOf())
+                                frameFill = 0
+                            }
+                        }
+                    } else if (count < 0) {
                         onStatus(Status.SOURCE_BLOCKED)
                         stop()
                         break
                     }
                 }
+                // Deliberately discard a trailing partial frame on stop; never emit malformed PCM.
             }
             onStatus(Status.STARTED)
             true
