@@ -797,13 +797,22 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun handleConfirmSensitive(conf: PendingConfirmation) {
+                    // Consume the exact pending request once before dispatch to prevent double taps
+                    // or stale confirmations from executing a sensitive tool more than once.
                     if (!McpState.consumeConfirmation(conf)) return
+                    ActivityJournal.record(applicationContext, "approval_granted", "Approved ${conf.toolName}: ${conf.title}")
                     scope.launch(Dispatchers.IO) {
-                        val res = backend.call(conf.toolName, conf.confirmedArgs)
-                        val reply = res.payload["detail"]?.jsonPrimitive?.contentOrNull
-                            ?: res.payload["error"]?.jsonPrimitive?.contentOrNull
-                            ?: if (res.isError) "Couldn't complete that right now." else "Done!"
-                        ActivityJournal.record(applicationContext, "confirmed_action", reply)
+                        val res = runCatching { backend.call(conf.toolName, conf.confirmedArgs) }
+                        val reply = res.getOrNull()?.let { result ->
+                            result.payload["detail"]?.jsonPrimitive?.contentOrNull
+                                ?: result.payload["error"]?.jsonPrimitive?.contentOrNull
+                                ?: if (result.isError) "Couldn't complete that right now." else "Done!"
+                        } ?: "Action failed safely: ${res.exceptionOrNull()?.message ?: "unknown error"}"
+                        ActivityJournal.record(
+                            applicationContext,
+                            if (res.isSuccess && res.getOrNull()?.isError == false) "action_completed" else "action_failed",
+                            "${conf.toolName}: $reply"
+                        )
                         McpState.sendAgentReply(reply, speak = true)
                     }
                 }
@@ -1156,7 +1165,11 @@ class MainActivity : ComponentActivity() {
                         },
                         onConfirmSensitiveAction = ::handleConfirmSensitive,
                         onCancelSensitiveAction = {
+                            val cancelled = McpState.pendingConfirmation.value
                             McpState.clearConfirmation()
+                            cancelled?.let {
+                                ActivityJournal.record(applicationContext, "approval_denied", "Cancelled ${it.toolName}: ${it.title}")
+                            }
                             McpState.setCaption("Cancelled — nothing was sent or changed.")
                         }
                     )
