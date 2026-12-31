@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 @RequiresApi(Build.VERSION_CODES.Q)
 class PlaybackAudioCaptureController(
     context: Context,
-    private val voiceEngine: VoiceAssistantEngine
+    private val voiceEngine: VoiceAssistantEngine,
+    private val onStateChanged: (State) -> Unit = {}
 ) : AutoCloseable {
 
     enum class State { IDLE, STARTING, CAPTURING, SOURCE_BLOCKED, ERROR }
@@ -33,6 +34,10 @@ class PlaybackAudioCaptureController(
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     private val lock = Any()
+    private fun updateState(next: State) {
+        mutableState.value = next
+        runCatching { onStateChanged(next) }
+    }
     private var projection: MediaProjection? = null
     private var capture: PlaybackAudioCapture? = null
 
@@ -40,11 +45,11 @@ class PlaybackAudioCaptureController(
     fun start(resultCode: Int, resultData: Intent?): Boolean = synchronized(lock) {
         if (capture != null || resultCode != Activity.RESULT_OK || resultData == null) return false
         if (!voiceEngine.isContinuousSessionActive()) {
-            mutableState.value = State.ERROR
+            updateState(State.ERROR)
             return false
         }
 
-        mutableState.value = State.STARTING
+        updateState(State.STARTING)
         try {
             val newProjection = projectionManager.getMediaProjection(resultCode, resultData)
                 ?: run {
@@ -59,12 +64,12 @@ class PlaybackAudioCaptureController(
                     voiceEngine.sendPlaybackPcmFrame(frame)
                 },
                 onStatus = { status ->
-                    mutableState.value = when (status) {
+                    updateState(when (status) {
                         PlaybackAudioCapture.Status.STARTED -> State.CAPTURING
                         PlaybackAudioCapture.Status.SOURCE_BLOCKED -> State.SOURCE_BLOCKED
                         PlaybackAudioCapture.Status.ERROR -> State.ERROR
                         PlaybackAudioCapture.Status.STOPPED -> State.IDLE
-                    }
+                    })
                     if (status == PlaybackAudioCapture.Status.STOPPED) {
                         synchronized(lock) {
                             capture = null
@@ -105,7 +110,7 @@ class PlaybackAudioCaptureController(
             oldProjection = projection
             capture = null
             projection = null
-            mutableState.value = State.IDLE
+            updateState(State.IDLE)
         }
         runCatching { oldCapture?.close() }
         runCatching { oldProjection?.stop() }
