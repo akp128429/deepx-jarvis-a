@@ -82,7 +82,14 @@ class PlaybackAudioCaptureService : Service() {
                 intent.getParcelableExtra(EXTRA_RESULT_DATA) as? Intent
             }
             val voice = VoiceAssistantEngine.getShared(applicationContext).second
-            val next = PlaybackAudioCaptureController(applicationContext, voice)
+            val next = PlaybackAudioCaptureController(applicationContext, voice) { state ->
+                if (state == PlaybackAudioCaptureController.State.IDLE ||
+                    state == PlaybackAudioCaptureController.State.SOURCE_BLOCKED ||
+                    state == PlaybackAudioCaptureController.State.ERROR
+                ) {
+                    stopSelf()
+                }
+            }
             controller = next
             if (!next.start(resultCode, resultData)) {
                 stopCapture()
