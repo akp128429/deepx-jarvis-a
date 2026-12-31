@@ -1722,6 +1722,8 @@ fun ConnectedHomeScreen(
     pendingConfirmation: PendingConfirmation?,
     onToggleOrb: () -> Unit,
     onStartLiveCall: () -> Unit = onToggleOrb,
+    playbackContextActive: Boolean = false,
+    onTogglePlaybackContext: () -> Unit = {},
     onFloatCall: () -> Unit,
     onEndLiveCall: () -> Unit = {},
     onToggleCallMute: () -> Unit = {},
@@ -2064,6 +2066,8 @@ fun ConnectedHomeScreen(
                     onToggleOrb = { runWithAiConsent(onStartLiveCall) },
                     onInterrupt = onInterruptLiveCall,
                     onStopSession = onEndLiveCall,
+                    playbackContextActive = playbackContextActive,
+                    onTogglePlaybackContext = onTogglePlaybackContext,
                     onQuickChip = { chip -> runWithAiConsent { onQuickVoiceChip(chip) } },
                     onQuickScreenOcr = onQuickScreenOcr,
                     onOpenQuickTools = { showQuickToolsSheet = true },
@@ -5019,6 +5023,8 @@ private fun LivingVoiceOrbPanel(
     onToggleOrb: () -> Unit,
     onInterrupt: () -> Unit = onToggleOrb,
     onStopSession: () -> Unit = {},
+    playbackContextActive: Boolean = false,
+    onTogglePlaybackContext: () -> Unit = {},
     onQuickChip: (String) -> Unit = {},
     onQuickScreenOcr: () -> Unit = {},
     onOpenQuickTools: () -> Unit = {},
@@ -5083,6 +5089,17 @@ private fun LivingVoiceOrbPanel(
                 )
             }
             MemoryToastPill()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                TextButton(onClick = onTogglePlaybackContext) {
+                    Icon(
+                        imageVector = if (playbackContextActive) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(if (playbackContextActive) "Stop media context" else "Listen to media audio")
+                }
+            }
         }
 
         // 2. Clean, airy centered companion stage — Winged-Visor colors, zero heavy boxy card clutter!
